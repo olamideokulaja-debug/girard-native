@@ -16,6 +16,19 @@ const money = (n) => "\u20a6" + String(Math.round(Number(n) || 0)).replace(/\B(?
 function rowToProp(r) {
   return { ...(r.data || {}), id: r.id, status: r.status, girardManaged: !!r.girard_managed };
 }
+// Public availability label, the same rule as the website: an explicit
+// availability wins; otherwise Leased reads Occupied, Under construction reads
+// In development, anything else Available.
+const AVAILABILITY = ["Available", "Occupied", "In development", "Coming soon", "Sold"];
+function availabilityOf(p) {
+  if (!p) return "Available";
+  if (p.availability && AVAILABILITY.includes(p.availability)) return p.availability;
+  if (p.status === "Leased") return "Occupied";
+  if (p.condition === "Under construction") return "In development";
+  return "Available";
+}
+const AVAIL_COLOR = { "Available": "#1F9D57", "Occupied": "#2F6FB0", "In development": "#9A5A00", "Coming soon": "#7A4BB5", "Sold": "#D0453B" };
+
 
 function thumb(url, w) {
   if (typeof url === "string" && url.indexOf("/storage/v1/object/public/") !== -1) {
@@ -73,7 +86,7 @@ export default function ListingsScreen({ navigation, route }) {
       .select("*")
       .order("updated_at", { ascending: false });
     if (error) { setError(error.message); setItems([]); }
-    else setItems((data || []).map(rowToProp).filter(p => p.status === "Available"));
+    else setItems((data || []).map(rowToProp).filter(p => p.status === "Available" || p.status === "Leased").sort((a, b) => (availabilityOf(a) === "Available" ? 0 : 1) - (availabilityOf(b) === "Available" ? 0 : 1)));
     setLoading(false);
     setRefreshing(false);
   }, []);
@@ -97,8 +110,9 @@ export default function ListingsScreen({ navigation, route }) {
     const priceLabel = item.rent
       ? money(isShort ? (item.nightly || item.rent) : item.rent) + (isSale ? "" : isShort ? " / night" : " / yr")
       : "Price on request";
-    const pillColor = item.status === "Leased" ? "#3A5470" : isSale ? "#6E59C7" : colors.gold;
-    const pillTextColor = (item.status === "Leased" || isSale) ? "#fff" : colors.deep;
+    const avail = availabilityOf(item);
+    const pillColor = isSale ? "#6E59C7" : (AVAIL_COLOR[avail] || colors.gold);
+    const pillTextColor = "#fff";
     return (
       <TouchableOpacity activeOpacity={0.9} style={styles.card} onPress={() => navigation.navigate("PropertyDetail", { property: item })}>
         <View style={styles.imgWrap}>
@@ -108,7 +122,7 @@ export default function ListingsScreen({ navigation, route }) {
             <View style={[styles.photo, styles.photoPlaceholder]}><Text style={styles.placeholderText}>GIRARD</Text></View>
           )}
           <View style={styles.scrim} />
-          <View style={[styles.pill, { backgroundColor: pillColor }]}><Text style={[styles.pillText, { color: pillTextColor }]}>{isSale ? "For sale" : (item.status || "Available")}</Text></View>
+          <View style={[styles.pill, { backgroundColor: pillColor }]}><Text style={[styles.pillText, { color: pillTextColor }]}>{isSale ? "For sale \u00b7 " + avail : avail}</Text></View>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel={saved ? "Remove from saved" : "Save listing"} style={styles.heart} onPress={() => toggleFav(item.id).then(setFavs)}>
             <Ionicons name={saved ? "heart" : "heart-outline"} size={18} color={saved ? colors.gold : "#fff"} />
           </TouchableOpacity>

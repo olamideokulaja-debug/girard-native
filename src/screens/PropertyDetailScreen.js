@@ -10,6 +10,20 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../theme";
 import ShortLetBooking from "../components/ShortLetBooking";
 
+// Public availability label, the same rule as the website: an explicit
+// availability wins; otherwise Leased reads Occupied, Under construction reads
+// In development, anything else Available.
+const AVAILABILITY = ["Available", "Occupied", "In development", "Coming soon", "Sold"];
+function availabilityOf(p) {
+  if (!p) return "Available";
+  if (p.availability && AVAILABILITY.includes(p.availability)) return p.availability;
+  if (p.status === "Leased") return "Occupied";
+  if (p.condition === "Under construction") return "In development";
+  return "Available";
+}
+const AVAIL_COLOR = { "Available": "#1F9D57", "Occupied": "#2F6FB0", "In development": "#9A5A00", "Coming soon": "#7A4BB5", "Sold": "#D0453B" };
+
+
 const money = (n) => "\u20a6" + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 function thumb(url, w) {
@@ -76,6 +90,8 @@ export default function PropertyDetailScreen({ route, navigation }) {
   }, [routeId]);
   const photos = photoList(p);
   const verified = status && status !== "Pending Verification";
+  const avail = availabilityOf({ ...p, status });
+  const canApply = avail === "Available";
   const amenities = Array.isArray(p.amenities) ? p.amenities : [];
   const isShortLet = p.letType === "Short let" || p.letType === "Holiday stay / serviced";
   // Sale, short let and long let are THREE cases, not two. A sale has no period
@@ -254,8 +270,8 @@ export default function PropertyDetailScreen({ route, navigation }) {
       </Modal>
 
       {!isShortLet && <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={status !== "Available" ? "Property leased" : (priceValue ? (isSale ? "Enquire to buy" : "Pay " + money(priceValue) + (isShortLet ? " per night" : " per year")) : "Pay or book")} style={[styles.payBtn, status !== "Available" && { backgroundColor: "#3A5470" }]} onPress={onPayBook} disabled={paying || status !== "Available"}>
-          <Text style={styles.payText}>{status !== "Available" ? (status === "Awaiting signatures" ? "Under offer" : "Leased") : (paying ? "Starting payment\u2026" : (priceValue ? (isSale ? "Enquire to buy" : "Pay " + money(priceValue) + pricePeriod) : "Pay / Book"))}</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={!canApply && !isSale ? "Property " + avail.toLowerCase() : (priceValue ? (isSale ? "Enquire to buy" : "Pay " + money(priceValue) + (isShortLet ? " per night" : " per year")) : "Pay or book")} style={[styles.payBtn, !canApply && !isSale && { backgroundColor: "#3A5470" }]} onPress={onPayBook} disabled={paying || (!canApply && !isSale)}>
+          <Text style={styles.payText}>{!canApply && !isSale ? (status === "Awaiting signatures" ? "Under offer" : avail) : (paying ? "Starting payment\u2026" : (priceValue ? (isSale ? "Enquire to buy" : "Pay " + money(priceValue) + pricePeriod) : "Pay / Book"))}</Text>
         </TouchableOpacity>
       </View>}
     </View>

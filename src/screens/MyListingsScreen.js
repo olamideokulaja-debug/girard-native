@@ -11,6 +11,19 @@ import { colors } from "../theme";
 const money = (n) => "\u20a6" + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 const ADMIN_DOMAIN = "girardpropertylimited.com";
 function rowToProp(r) { return { ...(r.data || {}), id: r.id, status: r.status, owner_email: r.owner_email }; }
+// Public availability label, the same rule as the website: an explicit
+// availability wins; otherwise Leased reads Occupied, Under construction reads
+// In development, anything else Available.
+const AVAILABILITY = ["Available", "Occupied", "In development", "Coming soon", "Sold"];
+function availabilityOf(p) {
+  if (!p) return "Available";
+  if (p.availability && AVAILABILITY.includes(p.availability)) return p.availability;
+  if (p.status === "Leased") return "Occupied";
+  if (p.condition === "Under construction") return "In development";
+  return "Available";
+}
+const AVAIL_COLOR = { "Available": "#1F9D57", "Occupied": "#2F6FB0", "In development": "#9A5A00", "Coming soon": "#7A4BB5", "Sold": "#D0453B" };
+
 
 export default function MyListingsScreen({ navigation }) {
   const insets = useSafeAreaInsets();
@@ -65,7 +78,7 @@ export default function MyListingsScreen({ navigation }) {
           p.status === "Available" && styles.bAvail,
           p.status === "Leased" && styles.bLeased,
           p.status === "Pending Verification" && styles.bPend,
-          p.status === "Awaiting signatures" && styles.bAwait]}>{p.status}</Text>
+          p.status === "Awaiting signatures" && styles.bAwait]}>{p.status === "Available" ? availabilityOf(p) : p.status}</Text>
         {showApprove ? (
           <TouchableOpacity style={styles.approve} onPress={() => approve(p.id)}>
             <Text style={styles.approveText}>Approve</Text>
