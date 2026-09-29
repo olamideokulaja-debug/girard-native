@@ -13,7 +13,7 @@ try {
       shouldShowBanner: true,
       shouldShowList: true,
       shouldPlaySound: true,
-      shouldSetBadge: false,
+      shouldSetBadge: true,   // pushes from Girard carry a badge count for the app icon
     }),
   });
 } catch (e) {}

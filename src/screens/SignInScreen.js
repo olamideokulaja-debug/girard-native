@@ -4,23 +4,31 @@ import {
   KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../lib/supabase";
 import { colors } from "../theme";
+import { ROLES, wsSet, tenantLinkFlush } from "../lib/girard";
 
-export default function SignInScreen({ navigation }) {
+export default function SignInScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
+  // The workspace picked on the role screen. It opens straight after sign-in.
+  const roleKey = (route.params && route.params.role) || null;
+  const role = ROLES.find(r => r.key === roleKey) || null;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showPw, setShowPw] = useState(false);
 
   const signIn = async () => {
     setError("");
     if (!email || !password) { setError("Enter your email and password."); return; }
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setLoading(false);
-    if (error) setError(error.message);
+    if (error) { setError(error.message); return; }
+    if (roleKey) await wsSet(roleKey);
+    try { await tenantLinkFlush(data && data.user && data.user.email); } catch (e) {}
     // On success, App.js sees the session change and shows Home automatically.
   };
 
@@ -31,7 +39,7 @@ export default function SignInScreen({ navigation }) {
         <Text style={styles.brand}>GIRARD PROPERTY</Text>
         <Text style={styles.brandSub}>ESTATE LIMITED</Text>
         <Text style={styles.h1}>Welcome back</Text>
-        <Text style={styles.sub}>Sign in to your Girard account.</Text>
+        <Text style={styles.sub}>{role ? <>Opening your <Text style={{ color: colors.gold, fontWeight: "700" }}>{role.title}</Text> workspace.</> : "Sign in to your Girard account."}</Text>
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -41,14 +49,19 @@ export default function SignInScreen({ navigation }) {
           placeholderTextColor={colors.slate} />
 
         <Text style={styles.label}>Password</Text>
-        <TextInput style={styles.input} value={password} onChangeText={setPassword}
-          secureTextEntry placeholder="Your password" placeholderTextColor={colors.slate} />
+        <View style={{ position: "relative" }}>
+          <TextInput style={[styles.input, { paddingRight: 46 }]} value={password} onChangeText={setPassword}
+            secureTextEntry={!showPw} placeholder="Your password" placeholderTextColor={colors.slate} />
+          <TouchableOpacity onPress={() => setShowPw(v => !v)} style={styles.eye} accessibilityLabel={showPw ? "Hide password" : "Show password"}>
+            <Ionicons name={showPw ? "eye-off-outline" : "eye-outline"} size={20} color={colors.slate} />
+          </TouchableOpacity>
+        </View>
 
         <TouchableOpacity style={styles.btn} onPress={signIn} disabled={loading}>
           {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Sign in</Text>}
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => navigation.navigate("SignUp")} style={{ marginTop: 22 }}>
+        <TouchableOpacity onPress={() => navigation.navigate("Role", { mode: "signup" })} style={{ marginTop: 22 }}>
           <Text style={styles.link}>New to Girard? <Text style={{ color: colors.gold }}>Create an account</Text></Text>
         </TouchableOpacity>
       </ScrollView>
@@ -69,4 +82,5 @@ const styles = StyleSheet.create({
   btnText: { color: "#fff", fontSize: 16, fontWeight: "700" },
   link: { color: "#C7D3E0", fontSize: 14, textAlign: "center" },
   error: { color: "#FF8A80", fontSize: 13, marginBottom: 8 },
+  eye: { position: "absolute", right: 12, top: 0, bottom: 0, justifyContent: "center", paddingHorizontal: 4 },
 });
