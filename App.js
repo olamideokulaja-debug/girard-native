@@ -28,6 +28,8 @@ import EarningsScreen from "./src/screens/EarningsScreen";
 import SwapScreen from "./src/screens/SwapScreen";
 import LockScreen from "./src/screens/LockScreen";
 import MessagesScreen from "./src/screens/MessagesScreen";
+import RoleScreen from "./src/screens/RoleScreen";
+import { refreshBadge, tenantLinkFlush } from "./src/lib/girard";
 import { isBioEnabled } from "./src/lib/lock";
 import { registerForPush } from "./src/lib/push";
 import ErrorBoundary from "./src/components/ErrorBoundary";
@@ -35,7 +37,8 @@ import ErrorBoundary from "./src/components/ErrorBoundary";
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
-const TAB_ICONS = { Home: "home", Browse: "search", Messages: "chatbubble-ellipses", Account: "person" };
+const TAB_ICONS = { Home: "home", Browse: "search", Messages: "sparkles", Account: "person" };
+const TAB_LABELS = { Messages: "Ask Ada" };
 
 /* What a signed-out visitor sees: the listings, and an invitation to join.
    Everything that genuinely needs an identity (paying, messaging, saving,
@@ -49,11 +52,11 @@ function GuestAccountScreen({ navigation }) {
         Browsing is open to everyone. Sign in to save properties, message the Girard team, pay rent and manage a tenancy.
       </Text>
       <TouchableOpacity
-        onPress={() => navigation.navigate("SignUp")}
+        onPress={() => navigation.navigate("Role", { mode: "signup" })}
         style={{ backgroundColor: colors.teal, borderRadius: 12, paddingVertical: 15, paddingHorizontal: 40, marginTop: 26, minWidth: 240, alignItems: "center" }}>
         <Text style={{ color: "#fff", fontSize: 16, fontWeight: "800" }}>Create account</Text>
       </TouchableOpacity>
-      <TouchableOpacity onPress={() => navigation.navigate("SignIn")} style={{ marginTop: 16 }}>
+      <TouchableOpacity onPress={() => navigation.navigate("Role", { mode: "signin" })} style={{ marginTop: 16 }}>
         <Text style={{ color: colors.gold, fontSize: 15, fontWeight: "700" }}>I already have an account</Text>
       </TouchableOpacity>
     </View>
@@ -91,6 +94,7 @@ function Tabs() {
         tabBarActiveTintColor: colors.gold,
         tabBarInactiveTintColor: colors.slate,
         tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
+        tabBarLabel: TAB_LABELS[route.name] || route.name,
         tabBarIcon: ({ color, size }) => <Ionicons name={TAB_ICONS[route.name] || "ellipse"} size={size} color={color} />,
       })}
     >
@@ -125,6 +129,7 @@ function AppInner() {
       const prev = appStateRef.current;
       appStateRef.current = st;
       // Only a genuine return from the background should re-lock.
+      if (st === "active" && prev === "background") { supabase.auth.getUser().then(({ data }) => refreshBadge(data && data.user && data.user.email)).catch(() => {}); }
       if (st !== "active" || prev !== "background") return;
       if (Date.now() - lastUnlockRef.current < RELOCK_GRACE_MS) return;
       isBioEnabled().then(on => { setBioEnabled_(on); if (on) setLocked(true); }).catch(() => {});
@@ -147,7 +152,14 @@ function AppInner() {
       .finally(() => clearTimeout(timeout));
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s);
-      if (s) { try { registerForPush(); } catch (e) {} }
+      if (s) {
+        try { registerForPush(); } catch (e) {}
+        // A property picked at sign-up is sent once there is a session, and
+        // the app icon badge is brought up to date.
+        const em = s.user && s.user.email;
+        try { tenantLinkFlush(em); } catch (e) {}
+        try { refreshBadge(em); } catch (e) {}
+      } else { try { refreshBadge(null); } catch (e) {} }
     });
     return () => { clearTimeout(timeout); sub.subscription.unsubscribe(); appSub.remove(); };
   }, []);
@@ -212,6 +224,7 @@ function AppInner() {
             <>
               <Stack.Screen name="GuestTabs" component={GuestTabs} />
               <Stack.Screen name="PropertyDetail" component={PropertyDetailScreen} />
+              <Stack.Screen name="Role" component={RoleScreen} />
               <Stack.Screen name="SignIn" component={SignInScreen} />
               <Stack.Screen name="SignUp" component={SignUpScreen} />
             </>
