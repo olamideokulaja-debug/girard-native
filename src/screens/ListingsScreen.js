@@ -82,7 +82,7 @@ export default function ListingsScreen({ navigation, route }) {
   const load = useCallback(async () => {
     setError("");
     const { data, error } = await supabase
-      .from("properties")
+      .from("public_listings")
       .select("*")
       .order("updated_at", { ascending: false });
     if (error) { setError(error.message); setItems([]); }

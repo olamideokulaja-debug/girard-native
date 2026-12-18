@@ -33,13 +33,13 @@ export function availabilityOf(p) {
 }
 export async function occupiedListings() {
   try {
-    const { data } = await supabase.from("properties").select("id,status,owner_email,data").neq("status", "Deleted");
+    const { data } = await supabase.from("public_listings").select("id,status,data").neq("status", "Deleted");
     return (data || []).map(rowToProp).filter(p => availabilityOf(p) === "Occupied").sort((a, b) => String(a.title || "").localeCompare(String(b.title || "")));
   } catch (e) { return []; }
 }
 export async function propertyById(id) {
   if (!id) return null;
-  try { const { data } = await supabase.from("properties").select("id,status,owner_email,data").eq("id", id).maybeSingle(); return data ? rowToProp(data) : null; } catch (e) { return null; }
+  try { const { data } = await supabase.from("public_listings").select("id,status,data").eq("id", id).maybeSingle(); return data ? rowToProp(data) : null; } catch (e) { return null; }
 }
 
 /* Tenant links: the tenant's pick is Pending until a staff member confirms

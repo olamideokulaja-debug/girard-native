@@ -83,7 +83,7 @@ export default function PropertyDetailScreen({ route, navigation }) {
   const routeId = (route.params && route.params.id) || (p && p.id);
   useEffect(() => {
     if ((!p || !p.title) && routeId) {
-      supabase.from("properties").select("*").eq("id", routeId).single().then(({ data }) => {
+      supabase.from("public_listings").select("*").eq("id", routeId).single().then(({ data }) => {
         if (data) { const prop = { ...(data.data || {}), id: data.id, status: data.status, owner_email: data.owner_email }; setP(prop); setStatus(prop.status); }
       });
     }
